@@ -65,16 +65,18 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 	 * - Map the segments in memory. Permissions can be RWX for now.
 	 */
 	Elf64_Phdr *elf_seg = (Elf64_Phdr *)((char *)elf_contents + elf_header->e_phoff);
-    
+
     void *load_base = NULL;
     if (elf_header->e_type == ET_DYN) {
         size_t page_s = sysconf(_SC_PAGESIZE);
         Elf64_Addr min_vaddr = ~(Elf64_Addr)0, max_end = 0;
+
         for (int i = 0; i < elf_header->e_phnum; i++) {
             if(elf_seg[i].p_type != PT_LOAD) 
                 continue;
             Elf64_Addr start = elf_seg[i].p_vaddr & ~(page_s - 1);
-            Elf64_Addr final = (elf_seg[i].p_vaddr + elf_seg[i].p_memsz + page_s - 1) & ~(page_s - 1);
+            Elf64_Addr final = (elf_seg[i].p_vaddr + elf_seg[i].p_memsz + page_s - 1) &
+            ~(page_s - 1);
             if (start < min_vaddr)
                 min_vaddr = start;
             if (final > max_end)
@@ -82,6 +84,7 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
         }
 
         size_t span = (size_t)(max_end - min_vaddr);
+
         void *reserve = mmap(NULL, span, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
         load_base = reserve;
     }
@@ -90,14 +93,14 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 		if (elf_seg[i].p_type == PT_LOAD) {
 			size_t page_s = sysconf(_SC_PAGESIZE);
             Elf64_Addr seg_va = (Elf64_Addr)load_base + elf_seg[i].p_vaddr;
-			Elf64_Addr start_m = seg_va & ~(page_s - 1);
+            Elf64_Addr start_m = seg_va & ~(page_s - 1);
 			size_t map_s = (seg_va - start_m) + elf_seg[i].p_memsz;
 
 			void *map = mmap(
 				(void *)start_m, map_s,
 				PROT_READ | PROT_WRITE | PROT_EXEC,
 				MAP_ANONYMOUS | MAP_PRIVATE | MAP_FIXED, -1, 0);
-			if (map == MAP_FAILED) 
+			if (map == MAP_FAILED)
 				fprintf(stderr, "Eroare la mmap");
 			memcpy((void *)seg_va,
 				   (char *)elf_contents + elf_seg[i].p_offset, elf_seg[i].p_filesz);
@@ -120,7 +123,8 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 			}
 		}
 	}
-	void *stack = mmap(NULL, STACK_SIZE, PROT_READ | PROT_WRITE, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
+	void *stack = mmap(NULL, STACK_SIZE, PROT_READ |
+        PROT_WRITE, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
 	if (stack == MAP_FAILED)
 		fprintf(stderr, "Eroare la mmap stack");
 	/**
@@ -139,13 +143,14 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 	 */
 	void *sp = (char *)stack + STACK_SIZE;
     int envc = 0;
-    for (char **e = envp; e && *e; ++e) {
+
+    for (char **e = envp; e && *e; ++e)
         envc++;
-    }
     size_t cnt_bytes = 0;
-    for (int i =0; i < argc; i++)
+
+    for (int i = 0; i < argc; i++)
         cnt_bytes += strlen(argv[i]) + 1; 
-    for (int i =0; i < envc; i++)
+    for (int i = 0; i < envc; i++)
         cnt_bytes += strlen(envp[i]) + 1;
     sp -= cnt_bytes;
 
