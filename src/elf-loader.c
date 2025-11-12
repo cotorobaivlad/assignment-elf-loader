@@ -85,7 +85,7 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 			}
 
 			int prot = 0;
-			
+
 			if (elf_seg[aux].p_flags & PF_R)
 				prot |= PROT_READ;
 			if (elf_seg[aux].p_flags & PF_W)
