@@ -1,6 +1,9 @@
 # Compiled class file
 *.class
 
+src/elf-loader
+tests/snippets
+
 # Log file
 *.log
 
