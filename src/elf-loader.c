@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #define _GNU_SOURCE
-
+#define PAGE_SIZE 4096
+#define STACK_SIZE (1024 * 1024)
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -46,12 +47,12 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 	 * Validate ELF magic bytes - "Not a valid ELF file" + exit code 3 if invalid.
 	 * Validate ELF class is 64-bit (ELFCLASS64) - "Not a 64-bit ELF" + exit code 4 if invalid.
 	 */
-	Elf64_Ehdr *ehdr = (Elf64_Ehdr *)elf_contents;
-	if (memcmp(ehdr->e_ident, ELFMAG,SELFMAG) != 0) {
+	Elf64_Ehdr *elf_header = (Elf64_Ehdr *)elf_contents;
+	if (memcmp(elf_header->e_ident, ELFMAG,SELFMAG) != 0) {
 		fprintf(stderr, "Not a valid ELF file\n");
 		exit(3);
 	}
-	if(ehdr->e_ident[EI_CLASS] != ELFCLASS64) {
+	if(elf_header->e_ident[EI_CLASS] != ELFCLASS64) {
 		fprintf(stderr, "Not a 64-bit ELF\n");
 		exit(4);
 	}
@@ -61,6 +62,22 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 	 * For each PT_LOAD segment:
 	 * - Map the segments in memory. Permissions can be RWX for now.
 	 */
+	Elf64_Phdr *elf_seg = (Elf64_Phdr *)((char *)elf_contents + elf_header->e_phoff);
+	int aux;
+	for (int i = 0; i < elf_header->e_phnum; i++) {
+		if (elf_seg[i].p_type == PT_LOAD) {
+			aux = i;
+			size_t page_s = sysconf(_SC_PAGESIZE);
+			Elf64_Addr start_m = elf_seg[aux].p_vaddr & ~(page_s - 1);
+			size_t map_s = (elf_seg[aux].p_vaddr - start_m) + elf_seg[aux].p_memsz;
+			void *map = mmap((void *)start_m, map_s, PROT_READ | PROT_WRITE |PROT_EXEC, MAP_ANONYMOUS | MAP_PRIVATE | MAP_FIXED, -1, 0);
+			memcpy((void *)elf_seg[aux].p_vaddr, (char *)elf_contents + elf_seg[aux].p_offset, elf_seg[aux].p_filesz);
+			if (elf_seg[aux].p_filesz < elf_seg[aux].p_memsz) {
+				memset((void *)(elf_seg[aux].p_vaddr + elf_seg[aux].p_filesz), 0, elf_seg[aux].p_memsz - elf_seg[aux].p_filesz);
+			}
+		}
+	}
+	void *stack = mmap(NULL, STACK_SIZE, PROT_READ | PROT_WRITE, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
 
 	/**
 	 * TODO: Load Memory Regions with Correct Permissions
@@ -76,7 +93,7 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 	 *	- auxv vector (with entries like AT_PHDR, AT_PHENT, AT_PHNUM, etc.)
 	 * Note: Beware of the AT_RANDOM, AT_PHDR entries, the application will crash if you do not set them up properly.
 	 */
-	void *sp = NULL;
+	void *sp = (char *)stack + STACK_SIZE;
 
 	/**
 	 * TODO: Support Static PIE Executables
@@ -86,7 +103,7 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 	 */
 
 	// TODO: Set the entry point and the stack pointer
-	void (*entry)() = NULL;
+	void (*entry)() = (void (*)())elf_header->e_entry;
 
 	// Transfer control
 	__asm__ __volatile__(
