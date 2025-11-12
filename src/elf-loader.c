@@ -28,8 +28,7 @@ void *map_elf(const char *filename)
 	fstat(fd, &st);
 
 	file = mmap(NULL, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
-	if (file == MAP_FAILED)
-	{
+	if (file == MAP_FAILED) {
 		perror("mmap");
 		close(fd);
 		exit(1);
@@ -49,7 +48,7 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 	 * Validate ELF class is 64-bit (ELFCLASS64) - "Not a 64-bit ELF" + exit code 4 if invalid.
 	 */
 	Elf64_Ehdr *elf_header = (Elf64_Ehdr *)elf_contents;
-	
+
 	if (memcmp(elf_header->e_ident, ELFMAG, SELFMAG) != 0) {
 		fprintf(stderr, "Not a valid ELF file\n");
 		exit(3);
@@ -86,6 +85,7 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 			}
 
 			int prot = 0;
+			
 			if (elf_seg[aux].p_flags & PF_R)
 				prot |= PROT_READ;
 			if (elf_seg[aux].p_flags & PF_W)
