@@ -20,8 +20,7 @@ void *map_elf(const char *filename)
 	int fd;
 
 	fd = open(filename, O_RDONLY);
-	if (fd < 0)
-	{
+	if (fd < 0) {
 		perror("open");
 		exit(1);
 	}
@@ -50,13 +49,11 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 	 * Validate ELF class is 64-bit (ELFCLASS64) - "Not a 64-bit ELF" + exit code 4 if invalid.
 	 */
 	Elf64_Ehdr *elf_header = (Elf64_Ehdr *)elf_contents;
-	if (memcmp(elf_header->e_ident, ELFMAG, SELFMAG) != 0)
-	{
+	if (memcmp(elf_header->e_ident, ELFMAG, SELFMAG) != 0) {
 		fprintf(stderr, "Not a valid ELF file\n");
 		exit(3);
 	}
-	if (elf_header->e_ident[EI_CLASS] != ELFCLASS64)
-	{
+	if (elf_header->e_ident[EI_CLASS] != ELFCLASS64) {
 		fprintf(stderr, "Not a 64-bit ELF\n");
 		exit(4);
 	}
@@ -68,10 +65,8 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 	 */
 	Elf64_Phdr *elf_seg = (Elf64_Phdr *)((char *)elf_contents + elf_header->e_phoff);
 	int aux;
-	for (int i = 0; i < elf_header->e_phnum; i++)
-	{
-		if (elf_seg[i].p_type == PT_LOAD)
-		{
+	for (int i = 0; i < elf_header->e_phnum; i++) {
+		if (elf_seg[i].p_type == PT_LOAD) {
 			aux = i;
 			size_t page_s = sysconf(_SC_PAGESIZE);
 			Elf64_Addr start_m = elf_seg[aux].p_vaddr & ~(page_s - 1);
@@ -83,27 +78,22 @@ void load_and_run(const char *filename, int argc, char **argv, char **envp)
 				MAP_ANONYMOUS | MAP_PRIVATE | MAP_FIXED, -1, 0);
 			memcpy((void *)elf_seg[aux].p_vaddr,
 				   (char *)elf_contents + elf_seg[aux].p_offset, elf_seg[aux].p_filesz);
-			if (elf_seg[aux].p_filesz < elf_seg[aux].p_memsz)
-			{
+			if (elf_seg[aux].p_filesz < elf_seg[aux].p_memsz) {
 				memset((void *)(elf_seg[aux].p_vaddr + elf_seg[aux].p_filesz),
 					   0, elf_seg[aux].p_memsz - elf_seg[aux].p_filesz);
 			}
 
 			int prot = 0;
-			if (elf_seg[aux].p_flags & PF_R)
-			{
+			if (elf_seg[aux].p_flags & PF_R) {
 				prot |= PROT_READ;
 			}
-			if (elf_seg[aux].p_flags & PF_W)
-			{
+			if (elf_seg[aux].p_flags & PF_W) {
 				prot |= PROT_WRITE;
 			}
-			if (elf_seg[aux].p_flags & PF_X)
-			{
+			if (elf_seg[aux].p_flags & PF_X) {
 				prot |= PROT_EXEC;
 			}
-			if (mprotect((void *)start_m, map_s, prot) < 0)
-			{
+			if (mprotect((void *)start_m, map_s, prot) < 0) {
 				fprintf(stderr, "Eroare la mprotect\n");
 				exit(EXIT_FAILURE);
 			}
